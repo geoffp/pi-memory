@@ -19,7 +19,8 @@
  * Read-only enforcement:
  * - write/edit into Claude's folders are blocked (paths resolved as pi resolves them, symlinks
  *   followed).
- * - bash runs inside an OS sandbox that mounts them read-only: bubblewrap on Linux
+ * - bash commands that name Claude's folders, or start inside them, run inside an OS sandbox
+ *   that mounts them read-only (others run as usual, so ssh and sudo work): bubblewrap on Linux
  *   (`bwrap --dev-bind / / --ro-bind DIR DIR`), sandbox-exec on macOS (`(allow default)` then
  *   `(deny file-write* (subpath DIR))`). If neither works, a pattern check on the command is used
  *   instead (a heuristic) and pi says so once.
@@ -371,6 +372,31 @@ function bashLooksLikeWrite(c: string): boolean {
 	);
 }
 
+/** Could this bash command touch Claude's folders? Only those commands are sandboxed: the rest run
+ *  as usual, since the sandbox's user namespace shows root's files as nobody's, which breaks ssh's
+ *  config checks, sudo and the like. A heuristic like the fallback, matching the folders' names in
+ *  the command and where it starts: a path built at run time can slip past it. */
+function mayTouchClaude(command: string, cwd: string, prot: string[]): boolean {
+	const tokens = new Set([".claude", "CLAUDE_CONFIG_DIR"]);
+	const here = [cwd, realish(cwd)];
+	for (const root of [CLAUDE_DIR, ...prot]) {
+		for (const dir of new Set([root, realish(root)])) {
+			tokens.add(dir);
+			// covers ~/x, $HOME/x and ${HOME}/x
+			if (within(dir, HOME) && dir !== HOME) tokens.add(dir.slice(HOME.length));
+			for (const h of here) {
+				if (within(h, dir)) return true;
+				// starting above the folder: a relative path to it begins with this name
+				if (within(dir, h)) {
+					const first = path.relative(h, dir).split(path.sep)[0];
+					if (first) tokens.add(first);
+				}
+			}
+		}
+	}
+	return [...tokens].some((t) => command.includes(t));
+}
+
 const shq = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 
 function findOnPath(name: string, fallback: string[]): string | null {
@@ -492,11 +518,14 @@ export default function memoryExtension(pi: ExtensionAPI) {
 
 	const sandbox = () => (sb ??= makeSandbox(protectedDirs(d)));
 
-	// bash, run inside the sandbox when one works (pi's own bash tool otherwise unchanged)
+	// bash, run inside the sandbox when one works and the command may touch Claude's folders (pi's
+	// own bash tool otherwise unchanged)
 	const bash = createBashToolDefinition(process.cwd(), {
 		spawnHook: (ctx) => {
 			const s = sandbox().sandbox;
-			return s ? { ...ctx, command: s.wrap(ctx.command) } : ctx;
+			return s && mayTouchClaude(ctx.command, ctx.cwd, protectedDirs(d))
+				? { ...ctx, command: s.wrap(ctx.command) }
+				: ctx;
 		},
 	});
 	pi.registerTool(bash);
@@ -584,7 +613,7 @@ export default function memoryExtension(pi: ExtensionAPI) {
 			};
 			const s = sandbox();
 			ctx.ui.notify(
-				`Project: ${dd.root}\npi memories (read/write): ${count(dd.pi)} in ${dd.pi}\nClaude memories (read-only): ${count(dd.claude)} in ${dd.claude}\nbash: ${s.sandbox ? `sandboxed (${s.sandbox.kind})` : `pattern check only: ${s.why}`}`,
+				`Project: ${dd.root}\npi memories (read/write): ${count(dd.pi)} in ${dd.pi}\nClaude memories (read-only): ${count(dd.claude)} in ${dd.claude}\nbash: ${s.sandbox ? `sandboxed (${s.sandbox.kind}) when a command names Claude's folders` : `pattern check only: ${s.why}`}`,
 				"info",
 			);
 		},

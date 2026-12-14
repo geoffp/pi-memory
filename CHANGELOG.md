@@ -7,13 +7,19 @@ last-seen version to users after an update, matched against `package.json`'s `ve
 
 ## [0.1.1] - 2026-12-14
 
-No runtime changes since 0.1.0 — development, CI, and documentation work.
+### Fixed
+
+- **ssh and sudo work from pi's bash again.** Only commands that name Claude's folders, or start
+  inside them, now run in the sandbox. On Linux the sandbox's user namespace shows root's files
+  as `nobody`'s, so ssh rejected its system config there and `git push` over SSH failed.
+
+### Changed
 
 - **Type checking** (`tsc --noEmit`, strict, with `noUncheckedIndexedAccess`) and **Biome**
   lint/format.
 - **CI** (GitHub Actions): the full check on Node 26 (from `.nvmrc`) and the Node 22.x
   engines floor; actions pinned to commit SHAs, with Dependabot for updates.
-- **Tests** on `node:test`: 52 named tests, run in a fresh temporary folder (`npm test`).
+- **Tests** on `node:test`: 56 named tests, run in a fresh temporary folder (`npm test`).
 - **Engines**: floor is Node 22.19 (pi's own requirement); `.nvmrc` standardises development
   on Node 26.
 - **Docs**: `SECURITY.md`, `CONTRIBUTING.md`, a Help section; the development plan moved to

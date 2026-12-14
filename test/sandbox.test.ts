@@ -68,6 +68,31 @@ for (const c of [
 	});
 }
 
+test("refused (read-only): started inside Claude's folder", async () => {
+	const r = await x.bash(M, "echo x > zz8.md");
+	assert.ok(r.err, r.text.slice(0, 200));
+	assert.match(r.text, /Read-only file system/);
+});
+
+test("refused (read-only): started above Claude's folder", async () => {
+	const r = await x.bash(FC, "echo x > projects/zz9");
+	assert.ok(r.err, r.text.slice(0, 200));
+	assert.match(r.text, /Read-only file system/);
+});
+
+// In bubblewrap's user namespace only our own uid is mapped; outside it, the whole range is.
+const unmapped = /^\s*0\s+0\s+4294967295\s*$/m;
+
+test("a command that doesn't name Claude's folders runs unsandboxed", async () => {
+	const r = await x.bash(repo, "cat /proc/self/uid_map");
+	assert.match(r.text, unmapped);
+});
+
+test("a command that names Claude's folders is sandboxed", async () => {
+	const r = await x.bash(repo, `cat /proc/self/uid_map; ls ${M} >/dev/null`);
+	assert.doesNotMatch(r.text, unmapped);
+});
+
 test("fake Claude folder unchanged", () => {
 	assert.equal(listing(), before);
 });
