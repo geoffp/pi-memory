@@ -60,3 +60,9 @@ The tests use pi's own package code (its real bash tool and tool-call checks) fr
 - **pi's `shellPath` setting and command prefix are not passed** to the sandboxed bash, which always runs `/bin/bash`.
 - **Another extension that also replaces bash** would conflict with this one.
 - **Long Claude folder names.** Matching Claude Code's name for a path over 200 characters relies on there being exactly one folder with that prefix.
+
+## Licence
+
+Copyright (C) 2026 Geoff Pursell.
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU Lesser General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See [COPYING.LESSER](COPYING.LESSER) and [COPYING](COPYING) (the GNU General Public License, which the LGPL builds on).

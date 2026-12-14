@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LGPL-3.0-or-later
+// Copyright (C) 2026 Geoff Pursell
 /**
  * Project memory for pi, in Claude Code's format, with Claude Code's own memories shown read-only.
  *
