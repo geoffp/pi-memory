@@ -5,7 +5,8 @@
 # Everything happens in a fresh temporary folder: a fake Claude folder (CLAUDE_CONFIG_DIR), a git
 # repo, and copies of index.ts pointed at them, removed when every test passes. Nothing under
 # ~/.claude or ~/.pi is touched.
-# Needs node >= 22.6 (--experimental-strip-types), git, and bubblewrap for the sandbox suite.
+# Needs node >= 22.19 (type stripping is on by default; developed on 26 per .nvmrc), git, and
+# bubblewrap for the sandbox suite.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 pi_dir=${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}
@@ -47,7 +48,7 @@ suites="fallback macos"
 if [ "$(uname)" = Linux ]; then suites="sandbox $suites"; else echo "(sandbox suite needs Linux + bubblewrap: skipped)"; fi
 for s in $suites; do
   echo "== $s"
-  node --experimental-strip-types "$s.test.ts" 2>&1 | grep -v -i "experimentalwarning\|--trace-warnings" || status=1
+  node --test "$s.test.ts" || status=1
 done
 if [ $status = 0 ]; then rm -rf -- "$T"; else echo "(fixtures kept in $T)"; fi
 exit $status

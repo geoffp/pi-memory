@@ -1,6 +1,6 @@
 # Plan: Node/TypeScript best practices for pi-memory
 
-Date: 2026-12-14. Status: phases 1–3 landed 2026-12-14; phases 4–6 remain.
+Date: 2026-12-14. Status: phases 1–4 landed 2026-12-14; phases 5–6 remain.
 Research behind it: `~/src/local-ai/research/2026-12-14-node-ts-best-practices.md` (sources,
 verified commands, caveats).
 
@@ -112,7 +112,7 @@ dependencies, or moving tests into the published package surface.
   estimated (~200 lines in `index.ts` at the 80-column default); lint fixes landed in the
   same commit rather than a separate one.
 
-## Phase 4 — Migrate tests to the native runner
+## Phase 4 — Migrate tests to the native runner (done 2026-12-14)
 
 Decided: standardize on Node 26 for development and use `node:test` — stable since node 20,
 discovers and runs `.test.ts` via type stripping natively (verified). No test dependencies.
@@ -130,6 +130,12 @@ discovers and runs `.test.ts` via type stripping natively (verified). No test de
   experimental-warning grep — unnecessary on the engines floor (22.18+) and on 26.
 - **Verify:** `npm test` passes on Linux with and without bubblewrap; a deliberately broken
   assertion fails the run with a named test.
+- Done 2026-12-14: 52 named tests (sandbox 42, fallback 5, macos 5) on `node:test` +
+  `node:assert/strict`; the temporary `test/**` Biome overrides are removed (harness retyped:
+  `TestCtx`, `FakeHandlers`, `FakeTool`, …). `run.sh` now runs `node --test <suite>` (flag and
+  warning grep dropped). Note: pi's bash `execute` reads the working directory from its
+  trailing context argument, so the harness passes `ctx(cwd)` through (dropping it breaks the
+  cwd test — verified). Negative check done: a broken assertion fails by name, exit 1.
 
 ## Phase 5 — CI (GitHub Actions)
 
