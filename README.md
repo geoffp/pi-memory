@@ -41,7 +41,7 @@ Following Claude Code's memory docs ([Storage location](https://code.claude.com/
 From git:
 
 ```bash
-pi install git:github.com/<owner>/pi-memory
+pi install git:github.com/geoffp/pi-memory
 ```
 
 Or from a local clone, which pi loads from its path without copying (pi's `docs/packages.md`), so edits take effect on pi's next start or `/reload`:
