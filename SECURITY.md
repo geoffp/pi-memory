@@ -4,9 +4,7 @@
 
 Please report vulnerabilities through GitHub's private vulnerability reporting:
 <https://github.com/geoffp/pi-memory/security/advisories/new>.
-
-If that page is not available to you, email the maintainer (geoffp@gmail.com, the commit
-author address) instead. Please do not open a public issue for a security problem.
+Please do not open a public issue for a security problem.
 
 ## Scope
 
