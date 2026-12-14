@@ -10,7 +10,7 @@
   ],
   "pi": {
     "extensions": [
-      "./memory.ts"
+      "./index.ts"
     ]
   },
   "peerDependencies": {

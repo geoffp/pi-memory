@@ -66,7 +66,7 @@ Or from a local clone, which pi loads from its path without copying (pi's `docs/
 pi install /path/to/pi-memory
 ```
 
-It needs [bubblewrap](https://github.com/containers/bubblewrap) on Linux (`bwrap`; packaged as `bubblewrap` in most distributions) for the bash sandbox; without it, pi warns and uses the pattern check. Remove any older copy of `memory.ts` from `~/.pi/agent/extensions/`, or it loads twice.
+It needs [bubblewrap](https://github.com/containers/bubblewrap) on Linux (`bwrap`; packaged as `bubblewrap` in most distributions) for the bash sandbox; without it, pi warns and uses the pattern check. Remove any older copy of this extension from `~/.pi/agent/extensions/`, or it loads twice.
 
 ## Tests
 

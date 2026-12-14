@@ -3,7 +3,7 @@
 #   test/run.sh            uses the pi release the launcher runs (~/.pi/agent/install/current-version)
 #   PI_PKG=/path/to/@earendil-works/pi-coding-agent/dist/index.js test/run.sh
 # Everything happens in a fresh temporary folder: a fake Claude folder (CLAUDE_CONFIG_DIR), a git
-# repo, and copies of memory.ts pointed at them, removed when every test passes. Nothing under
+# repo, and copies of index.ts pointed at them, removed when every test passes. Nothing under
 # ~/.claude or ~/.pi is touched.
 # Needs node >= 22.6 (--experimental-strip-types), git, and bubblewrap for the sandbox suite.
 set -euo pipefail
@@ -19,7 +19,7 @@ cd "$T"
 # the extension, pointed at the temporary folder
 sed -e "s#\"@earendil-works/pi-coding-agent\"#\"$pkg\"#" \
     -e "s#^const PI_MEMORY = .*#const PI_MEMORY = \"$T/pimem\";#" \
-    -e "s#^const CONFIG = .*#const CONFIG = \"$T/memory.json\";#" "$here/../memory.ts" > mem.ts
+    -e "s#^const CONFIG = .*#const CONFIG = \"$T/memory.json\";#" "$here/../index.ts" > mem.ts
 # ... with no bubblewrap (fallback suite)
 sed 's#findOnPath("bwrap", \["/usr/bin/bwrap"\])#findOnPath("bwrap-missing", [])#' mem.ts > mem-nobwrap.ts
 # ... taking the macOS branch, with a stand-in sandbox-exec that logs its profile and runs the command
@@ -32,7 +32,7 @@ EOF
 chmod +x fake-sandbox-exec
 sed -e 's#process.platform === "linux"#false#' -e 's#process.platform === "darwin"#true#g' \
     -e "s#\"/usr/bin/sandbox-exec\"#\"$T/fake-sandbox-exec\"#" -e 's#"/usr/bin/true"#"/bin/true"#' mem.ts > mem-mac.ts
-for f in mem-nobwrap.ts mem-mac.ts; do cmp -s mem.ts "$f" && { echo "fixture $f: substitution failed (memory.ts changed?)" >&2; exit 2; }; done
+for f in mem-nobwrap.ts mem-mac.ts; do cmp -s mem.ts "$f" && { echo "fixture $f: substitution failed (index.ts changed?)" >&2; exit 2; }; done
 
 # a git repo, and the fake Claude memories for it
 mkdir -p repo pimem && git -C repo init -q && git -C repo -c user.email=t@t -c user.name=t commit -q --allow-empty -m init
