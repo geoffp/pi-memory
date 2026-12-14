@@ -1,0 +1,62 @@
+# pi-claude-memory
+
+A [pi](https://pi.dev) extension that gives pi's model the per-project file memory Claude Code keeps, in the same format. Claude Code's own memories for the same project are shown to it read-only.
+
+## What it does
+
+- **pi's memory.** Each project gets `~/.pi/agent/memory/<slug>/`: a `MEMORY.md` index (one line per memory) plus one Markdown file per memory, with `name`, `description` and `type` (user, feedback, project, reference) in its frontmatter. The model writes memories itself with pi's write and edit tools.
+- **Claude Code's memory, read-only.** The index of `~/.claude/projects/<slug>/memory/MEMORY.md` (or Claude Code's `autoMemoryDirectory`) goes into the prompt beside pi's own. The model may read those files but can't change them (see "Read-only enforcement").
+- **The prompt section.** Every run's system prompt carries a `memory` section: how to save and recall memories, today's date, and both indexes (each cut at 200 lines or 25 KB, as Claude Code does). The section is built once per session and rebuilt after a compaction. Saving a memory therefore doesn't change the system prompt mid-session, which would make a local model (llama-server and the like) re-process the whole conversation.
+- **`/memory`** shows the project, both folders, how many memories each holds, and how bash is guarded.
+
+### Which project
+
+Following Claude Code's memory docs ([Storage location](https://code.claude.com/docs/en/memory)):
+
+- **The project is the git repository.** All worktrees and subdirectories of a repository share one folder; worktrees map to the main working tree. Outside git, the project is the working directory.
+- **`<slug>` is the project's absolute path** with every non-alphanumeric character replaced by `-`. Past 200 characters Claude Code truncates the name and appends a hash ([sessions](https://code.claude.com/docs/en/sessions)). The hash isn't documented, so a long Claude folder is found by its 200-character prefix; pi's own folder uses its own hash.
+- **Settings it honours:**
+  - `$CLAUDE_CONFIG_DIR` replaces `~/.claude`.
+  - Claude Code's `autoMemoryDirectory` setting is read from policy, local, project and user settings, in that order. Project and local settings count only when pi trusts the project, as Claude Code honours them only under workspace trust.
+  - `$PI_CODING_AGENT_DIR` replaces `~/.pi/agent`.
+- **To show another path's Claude memories** (for example for a copy of a repository), map it in `~/.pi/agent/memory.json`:
+  ```json
+  { "claudeProject": { "/path/of/the/copy": "/path/of/the/original" } }
+  ```
+
+## Read-only enforcement
+
+- **write and edit** into `~/.claude/projects/` (or the `autoMemoryDirectory`) are blocked. Paths are resolved the way pi resolves them (`@` prefix, `~`, `file://` URLs, relative paths), and symlinks are followed.
+- **bash** runs inside an OS sandbox that makes those folders read-only. Every other part of the system is as usual, reads of the memories included.
+  - **Linux:** [bubblewrap](https://github.com/containers/bubblewrap), `bwrap --dev-bind / / --ro-bind DIR DIR --die-with-parent -- /bin/bash -c CMD`. A write fails with "Read-only file system". It costs about 2 ms a command.
+  - **macOS:** `sandbox-exec` with the profile `(version 1) (allow default) (deny file-write* (subpath DIR) ...)`. Each folder is listed both as written and with symlinks resolved, and paths are quoted with `JSON.stringify`, as Anthropic's [sandbox-runtime](https://github.com/anthropic-experimental/sandbox-runtime) does.
+  - **At session start** the extension checks that the sandbox starts (on Linux, also that the folder really is read-only inside it).
+  - **If no sandbox works**, pi warns once and falls back to a pattern check on the command. That check catches the usual ways of writing, but not all.
+- **How bash is replaced.** The extension registers pi's own bash tool definition (`createBashToolDefinition`) with a spawn hook that wraps each command. The tool's prompt text and display are pi's own.
+
+## Install
+
+```bash
+pi install /path/to/pi-claude-memory
+```
+
+pi loads a local package from its path without copying it (pi's `docs/packages.md`), so edits here take effect on pi's next start or `/reload`. Remove any older copy of `memory.ts` from `~/.pi/agent/extensions/`, or it loads twice.
+
+## Tests
+
+```bash
+test/run.sh
+```
+
+The tests use pi's own package code (its real bash tool and tool-call checks) from the release the `pi` launcher runs, or `PI_PKG=/path/to/dist/index.js`. They run in a fresh temporary folder with a fake Claude folder (`CLAUDE_CONFIG_DIR`), so nothing under `~/.claude` or `~/.pi` is touched. They need node 22.6 or later and git.
+
+- **`sandbox`** (Linux, bubblewrap): 12 kinds of write are refused and the folder is unchanged. Reads, git, exit codes, quoting and timeouts (which kill the sandboxed process tree) all work. Also covered: worktrees, `autoMemoryDirectory` with and without trust, long paths, and escaping a closing tag in an index.
+- **`fallback`** (no bubblewrap): the warning, the pattern check, and that bash still runs.
+- **`macos`**: the macOS branch, with a stand-in `sandbox-exec` that logs its profile. This checks the profile text and the command quoting, not Seatbelt itself.
+
+## Limits
+
+- **Not run on a real Mac yet.** Seatbelt itself is untested. Check there that a denied write shows "Operation not permitted", and whether `sandbox-exec` starts when pi itself runs inside another sandbox. If it can't start, the fallback applies, and pi says so.
+- **pi's `shellPath` setting and command prefix are not passed** to the sandboxed bash, which always runs `/bin/bash`.
+- **Another extension that also replaces bash** would conflict with this one.
+- **Long Claude folder names.** Matching Claude Code's name for a path over 200 characters relies on there being exactly one folder with that prefix.
