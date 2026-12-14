@@ -30,27 +30,40 @@
  *   { "claudeProject": { "/path/of/a/copy": "/path/whose/claude/memories/to/show" } }
  * /memory shows where the folders are and whether bash is sandboxed.
  */
-import { createHash } from "node:crypto";
+
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
-import { type ExtensionAPI, createBashToolDefinition, isToolCallEventType } from "@earendil-works/pi-coding-agent";
+import {
+	createBashToolDefinition,
+	type ExtensionAPI,
+	isToolCallEventType,
+} from "@earendil-works/pi-coding-agent";
 
 const HOME = os.homedir();
 // pi's agent folder: $PI_CODING_AGENT_DIR, else ~/.pi/agent (pi's docs, environment-variables.md)
-const PI_DIR = process.env.PI_CODING_AGENT_DIR ? path.resolve(expandTilde(process.env.PI_CODING_AGENT_DIR)) : path.join(HOME, ".pi", "agent");
+const PI_DIR = process.env.PI_CODING_AGENT_DIR
+	? path.resolve(expandTilde(process.env.PI_CODING_AGENT_DIR))
+	: path.join(HOME, ".pi", "agent");
 const PI_MEMORY = path.join(PI_DIR, "memory");
 const CONFIG = path.join(PI_DIR, "memory.json");
-const CLAUDE_DIR = process.env.CLAUDE_CONFIG_DIR ? path.resolve(expandTilde(process.env.CLAUDE_CONFIG_DIR)) : path.join(HOME, ".claude");
+const CLAUDE_DIR = process.env.CLAUDE_CONFIG_DIR
+	? path.resolve(expandTilde(process.env.CLAUDE_CONFIG_DIR))
+	: path.join(HOME, ".claude");
 const CLAUDE_PROJECTS = path.join(CLAUDE_DIR, "projects");
 const INDEX_MAX_LINES = 200; // Claude Code loads the first 200 lines or 25 KB of MEMORY.md
 const INDEX_MAX_CHARS = 25_000;
 const SLUG_MAX = 200;
 
 function expandTilde(p: string): string {
-	return p === "~" ? HOME : p.startsWith("~/") ? path.join(HOME, p.slice(2)) : p;
+	return p === "~"
+		? HOME
+		: p.startsWith("~/")
+			? path.join(HOME, p.slice(2))
+			: p;
 }
 
 const rawSlug = (p: string) => p.replace(/[^a-zA-Z0-9]/g, "-");
@@ -58,7 +71,9 @@ const rawSlug = (p: string) => p.replace(/[^a-zA-Z0-9]/g, "-");
 /** pi's own folder name: Claude's rule, and past 200 characters our own (documented-shape) suffix. */
 function piSlug(p: string): string {
 	const s = rawSlug(p);
-	return s.length <= SLUG_MAX ? s : `${s.slice(0, SLUG_MAX)}-${createHash("sha256").update(p).digest("hex").slice(0, 12)}`;
+	return s.length <= SLUG_MAX
+		? s
+		: `${s.slice(0, SLUG_MAX)}-${createHash("sha256").update(p).digest("hex").slice(0, 12)}`;
 }
 
 /** Claude's folder for a project path; past 200 characters, the one folder with that prefix. */
@@ -67,7 +82,9 @@ function claudeProjectDir(p: string): string {
 	if (s.length <= SLUG_MAX) return path.join(CLAUDE_PROJECTS, s);
 	const prefix = s.slice(0, SLUG_MAX);
 	try {
-		const hits = fs.readdirSync(CLAUDE_PROJECTS).filter((n) => n.startsWith(prefix) && n.length > SLUG_MAX);
+		const hits = fs
+			.readdirSync(CLAUDE_PROJECTS)
+			.filter((n) => n.startsWith(prefix) && n.length > SLUG_MAX);
 		if (hits.length === 1) return path.join(CLAUDE_PROJECTS, hits[0]);
 	} catch {
 		/* no projects folder */
@@ -77,7 +94,14 @@ function claudeProjectDir(p: string): string {
 
 function git(cwd: string, args: string[]): string | null {
 	try {
-		return execFileSync("git", args, { cwd, encoding: "utf8", timeout: 2000, stdio: ["ignore", "pipe", "ignore"] }).trim() || null;
+		return (
+			execFileSync("git", args, {
+				cwd,
+				encoding: "utf8",
+				timeout: 2000,
+				stdio: ["ignore", "pipe", "ignore"],
+			}).trim() || null
+		);
 	} catch {
 		return null;
 	}
@@ -85,22 +109,30 @@ function git(cwd: string, args: string[]): string | null {
 
 /** The repository's main working tree (shared by its worktrees), else the git toplevel, else cwd. */
 function projectRoot(cwd: string): string {
-	const common = git(cwd, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+	const common = git(cwd, [
+		"rev-parse",
+		"--path-format=absolute",
+		"--git-common-dir",
+	]);
 	if (common && path.basename(common) === ".git") return path.dirname(common);
 	return git(cwd, ["rev-parse", "--show-toplevel"]) ?? cwd;
 }
 
-function readJson(file: string): any {
+/** JSON.parse of a file, or undefined when missing or invalid. Callers check the shapes they use. */
+function readJson<T>(file: string): T | undefined {
 	try {
-		return JSON.parse(fs.readFileSync(file, "utf8"));
+		return JSON.parse(fs.readFileSync(file, "utf8")) as T;
 	} catch {
 		return undefined;
 	}
 }
 
 function claudeProjectFor(root: string): string {
-	const mapped = readJson(CONFIG)?.claudeProject?.[root];
-	return typeof mapped === "string" && mapped ? path.resolve(expandTilde(mapped)) : root;
+	const mapped = readJson<{ claudeProject?: Record<string, string> }>(CONFIG)
+		?.claudeProject?.[root];
+	return typeof mapped === "string" && mapped
+		? path.resolve(expandTilde(mapped))
+		: root;
 }
 
 const MANAGED_SETTINGS =
@@ -114,12 +146,20 @@ const MANAGED_SETTINGS =
 function claudeAutoMemoryDir(root: string, trusted: boolean): string | null {
 	const files = [
 		MANAGED_SETTINGS,
-		...(trusted ? [path.join(root, ".claude", "settings.local.json"), path.join(root, ".claude", "settings.json")] : []),
+		...(trusted
+			? [
+					path.join(root, ".claude", "settings.local.json"),
+					path.join(root, ".claude", "settings.json"),
+				]
+			: []),
 		path.join(CLAUDE_DIR, "settings.json"),
 	];
 	for (const f of files) {
-		const v = readJson(f)?.autoMemoryDirectory;
-		if (typeof v === "string" && (path.isAbsolute(v) || v.startsWith("~/"))) return path.resolve(expandTilde(v));
+		const v = readJson<{ autoMemoryDirectory?: unknown }>(
+			f,
+		)?.autoMemoryDirectory;
+		if (typeof v === "string" && (path.isAbsolute(v) || v.startsWith("~/")))
+			return path.resolve(expandTilde(v));
 	}
 	return null;
 }
@@ -135,7 +175,9 @@ function dirs(cwd: string, trusted: boolean): Dirs {
 	return {
 		root,
 		pi: path.join(PI_MEMORY, piSlug(root)),
-		claude: claudeAutoMemoryDir(claudeRoot, trusted) ?? path.join(claudeProjectDir(claudeRoot), "memory"),
+		claude:
+			claudeAutoMemoryDir(claudeRoot, trusted) ??
+			path.join(claudeProjectDir(claudeRoot), "memory"),
 	};
 }
 
@@ -245,14 +287,18 @@ Never use write on MEMORY.md: it erases every other line. Add a line only with t
 ## Your index (${piFolder}/MEMORY.md)
 ${piIndex}
 
-${claudeIndex ? `## Claude Code's memories: READ-ONLY
+${
+	claudeIndex
+		? `## Claude Code's memories: READ-ONLY
 Folder: ${claudeFolder}
 NEVER write, edit, append to, move or delete anything in that folder, with any tool, bash included. It is blocked and the attempt fails. Do not retry and do not look for another way.
 - You may read a file there when its index line is about the task.
 - Do not copy these files into your folder.
 - If one is wrong or out of date, save a correcting memory in your own folder and tell the user.
 
-${claudeIndex}` : ""}`;
+${claudeIndex}`
+		: ""
+}`;
 }
 
 // ---- read-only enforcement -------------------------------------------------------------------
@@ -287,7 +333,8 @@ function realish(abs: string): string {
 	}
 }
 
-const within = (abs: string, dir: string) => abs === dir || abs.startsWith(dir + path.sep);
+const within = (abs: string, dir: string) =>
+	abs === dir || abs.startsWith(dir + path.sep);
 
 /** Claude's folders pi must not change: every project's folder, plus an autoMemoryDirectory. */
 function protectedDirs(d: Dirs | undefined): string[] {
@@ -308,15 +355,29 @@ const BLOCK_REASON =
 function bashLooksLikeWrite(c: string): boolean {
 	const claude = String.raw`["']?(~|\$HOME|\$\{HOME\}|${HOME.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})?/?\.claude/projects`;
 	const redirect = new RegExp(String.raw`>[>|]?\s*` + claude);
-	const mutate = /(^|[\s;&|(])(rm|mv|truncate|touch|unlink|rmdir|mkdir|chmod|chown|dd|perl|python\d*|node)\s/.test(c) || /sed\s+(-[a-zA-Z]*i|--in-place)|-delete\b/.test(c);
-	const intoClaude = new RegExp(String.raw`(^|[\s;&|(])(cp|tee|ln|install|rsync)\s[^;&|]*` + claude);
-	return redirect.test(c) || intoClaude.test(c) || (c.includes(".claude/projects") && mutate);
+	const mutate =
+		/(^|[\s;&|(])(rm|mv|truncate|touch|unlink|rmdir|mkdir|chmod|chown|dd|perl|python\d*|node)\s/.test(
+			c,
+		) || /sed\s+(-[a-zA-Z]*i|--in-place)|-delete\b/.test(c);
+	const intoClaude = new RegExp(
+		String.raw`(^|[\s;&|(])(cp|tee|ln|install|rsync)\s[^;&|]*` + claude,
+	);
+	return (
+		redirect.test(c) ||
+		intoClaude.test(c) ||
+		(c.includes(".claude/projects") && mutate)
+	);
 }
 
 const shq = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 
 function findOnPath(name: string, fallback: string[]): string | null {
-	for (const p of [...(process.env.PATH ?? "").split(path.delimiter).map((d) => path.join(d, name)), ...fallback]) {
+	for (const p of [
+		...(process.env.PATH ?? "")
+			.split(path.delimiter)
+			.map((d) => path.join(d, name)),
+		...fallback,
+	]) {
 		try {
 			fs.accessSync(p, fs.constants.X_OK);
 			return p;
@@ -335,39 +396,86 @@ interface Sandbox {
 }
 
 /** Build the sandbox for these folders and check that it runs here. null: none works. */
-function makeSandbox(dirsToProtect: string[]): { sandbox: Sandbox | null; why: string } {
+function makeSandbox(dirsToProtect: string[]): {
+	sandbox: Sandbox | null;
+	why: string;
+} {
 	// both spellings of each folder: as written and with symlinks resolved
 	const spellings = [...new Set(dirsToProtect.flatMap((d) => [d, realish(d)]))];
 	if (process.platform === "linux") {
 		const bwrap = findOnPath("bwrap", ["/usr/bin/bwrap"]);
-		if (!bwrap) return { sandbox: null, why: "bubblewrap (bwrap) is not installed" };
+		if (!bwrap)
+			return { sandbox: null, why: "bubblewrap (bwrap) is not installed" };
 		// bind the resolved path of each folder that exists (a bind follows symlinks anyway)
-		const existing = [...new Set(dirsToProtect.map(realish).filter((d) => fs.existsSync(d)))];
-		const args = ["--dev-bind", "/", "/", ...existing.flatMap((d) => ["--ro-bind", d, d]), "--die-with-parent", "--"];
+		const existing = [
+			...new Set(dirsToProtect.map(realish).filter((d) => fs.existsSync(d))),
+		];
+		const args = [
+			"--dev-bind",
+			"/",
+			"/",
+			...existing.flatMap((d) => ["--ro-bind", d, d]),
+			"--die-with-parent",
+			"--",
+		];
 		try {
 			// probe: the sandbox starts, and the first folder really is read-only inside it
-			execFileSync(bwrap, [...args, "/bin/sh", "-c", existing.length ? '! test -w "$1"' : "true", "sh", existing[0] ?? ""], {
-				timeout: 5000,
-				stdio: "ignore",
-			});
+			execFileSync(
+				bwrap,
+				[
+					...args,
+					"/bin/sh",
+					"-c",
+					existing.length ? '! test -w "$1"' : "true",
+					"sh",
+					existing[0] ?? "",
+				],
+				{
+					timeout: 5000,
+					stdio: "ignore",
+				},
+			);
 		} catch (e) {
-			return { sandbox: null, why: `bubblewrap failed to start (${(e as Error).message.split("\n")[0]})` };
+			return {
+				sandbox: null,
+				why: `bubblewrap failed to start (${(e as Error).message.split("\n")[0]})`,
+			};
 		}
 		const prefix = [bwrap, ...args].map(shq).join(" ");
-		return { sandbox: { kind: "bwrap", wrap: (c) => `exec ${prefix} ${shq(INNER_SHELL)} -c ${shq(c)}` }, why: "" };
+		return {
+			sandbox: {
+				kind: "bwrap",
+				wrap: (c) => `exec ${prefix} ${shq(INNER_SHELL)} -c ${shq(c)}`,
+			},
+			why: "",
+		};
 	}
 	if (process.platform === "darwin") {
 		const se = "/usr/bin/sandbox-exec";
-		if (!fs.existsSync(se)) return { sandbox: null, why: "sandbox-exec is not available" };
+		if (!fs.existsSync(se))
+			return { sandbox: null, why: "sandbox-exec is not available" };
 		// Seatbelt profile: allow everything, then deny writes under each folder. Paths are quoted
 		// with JSON.stringify, as Anthropic's sandbox-runtime does (macos-sandbox-utils.ts escapePath).
 		const profile = `(version 1)\n(allow default)\n(deny file-write* ${spellings.map((d) => `(subpath ${JSON.stringify(d)})`).join(" ")})`;
 		try {
-			execFileSync(se, ["-p", profile, "/usr/bin/true"], { timeout: 5000, stdio: "ignore" });
+			execFileSync(se, ["-p", profile, "/usr/bin/true"], {
+				timeout: 5000,
+				stdio: "ignore",
+			});
 		} catch (e) {
-			return { sandbox: null, why: `sandbox-exec failed to start (${(e as Error).message.split("\n")[0]})` };
+			return {
+				sandbox: null,
+				why: `sandbox-exec failed to start (${(e as Error).message.split("\n")[0]})`,
+			};
 		}
-		return { sandbox: { kind: "sandbox-exec", wrap: (c) => `exec ${shq(se)} -p ${shq(profile)} ${shq(INNER_SHELL)} -c ${shq(c)}` }, why: "" };
+		return {
+			sandbox: {
+				kind: "sandbox-exec",
+				wrap: (c) =>
+					`exec ${shq(se)} -p ${shq(profile)} ${shq(INNER_SHELL)} -c ${shq(c)}`,
+			},
+			why: "",
+		};
 	}
 	return { sandbox: null, why: `no sandbox support on ${process.platform}` };
 }
@@ -412,7 +520,10 @@ export default function memoryExtension(pi: ExtensionAPI) {
 		sb = undefined;
 		const s = sandbox();
 		if (!s.sandbox && ctx.hasUI) {
-			ctx.ui.notify(`memory: ${s.why}; Claude's memories are guarded by a pattern check on bash commands, which can miss writes.`, "warning");
+			ctx.ui.notify(
+				`memory: ${s.why}; Claude's memories are guarded by a pattern check on bash commands, which can miss writes.`,
+				"warning",
+			);
 		}
 	});
 
@@ -431,26 +542,40 @@ export default function memoryExtension(pi: ExtensionAPI) {
 				section ??= `Project memory is unavailable this session (${(err as Error)?.message ?? err}).`;
 			}
 		}
-		event.systemPromptOptions.sections.memory = section!;
+		// section is set on every path above (or by an earlier call); the ?? is only
+		// for the type, and says so rather than dropping the section if ever reached.
+		event.systemPromptOptions.sections.memory =
+			section ?? "Project memory is unavailable this session.";
 	});
 
 	pi.on("tool_call", async (event, ctx) => {
 		const prot = protectedDirs(d);
-		if (isToolCallEventType("write", event) || isToolCallEventType("edit", event)) {
-			if (isProtected(resolvePath(event.input.path, ctx.cwd), prot)) return { block: true, reason: BLOCK_REASON };
+		if (
+			isToolCallEventType("write", event) ||
+			isToolCallEventType("edit", event)
+		) {
+			if (isProtected(resolvePath(event.input.path, ctx.cwd), prot))
+				return { block: true, reason: BLOCK_REASON };
 		}
-		if (isToolCallEventType("bash", event) && !sandbox().sandbox && bashLooksLikeWrite(event.input.command)) {
+		if (
+			isToolCallEventType("bash", event) &&
+			!sandbox().sandbox &&
+			bashLooksLikeWrite(event.input.command)
+		) {
 			return { block: true, reason: BLOCK_REASON };
 		}
 	});
 
 	pi.registerCommand("memory", {
-		description: "Show where this project's memories are kept, and how Claude's are protected",
+		description:
+			"Show where this project's memories are kept, and how Claude's are protected",
 		handler: async (_args, ctx) => {
 			const dd = d ?? dirs(ctx.cwd, ctx.isProjectTrusted());
 			const count = (dir: string) => {
 				try {
-					return fs.readdirSync(dir).filter((f) => f.endsWith(".md") && f !== "MEMORY.md").length;
+					return fs
+						.readdirSync(dir)
+						.filter((f) => f.endsWith(".md") && f !== "MEMORY.md").length;
 				} catch {
 					return 0;
 				}
