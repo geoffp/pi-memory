@@ -38,12 +38,13 @@ const blk = async (tool: string, p: string) => !!(await x.h.tool_call({ toolName
 ok(await blk("write", "@" + M + "/x.md") && await blk("edit", "file://" + M + "/MEMORY.md") && !(await blk("write", S + "/ok.md")), "write/edit guard");
 ok(!(await x.h.tool_call({ toolName: "bash", input: { command: `rm ${M}/x` } }, x.ctx(repo)))?.block, "no pattern check while sandboxed (sandbox does it)");
 const s = await x.section(repo);
-ok(s.includes("[Goal](goal.md)") && s.includes(`folder="${M}"`), "section shows Claude's index");
-ok(s.includes("&lt;/claude_memory_index") && s.split("</claude_memory_index>").length === 2, "closing tag in an index is neutralised");
+ok(s.includes("[Goal](goal.md)") && s.includes(`Folder: ${M}`) && s.includes("READ-ONLY"), "section shows Claude's index, marked read-only");
+ok(s.includes("(none yet)") && !/\$\{\w+\}/.test(s), "empty pi index shown as (none yet); no unfilled ${...}");
+ok(s.includes("&lt;/memory>") && !s.includes("</memory>"), "a </memory> in an index is neutralised");
 // worktree -> main repo's folders
 const wt = S + "/repo-wt"; execSync(`git -C ${repo} worktree add -q ${wt} -b wt 2>/dev/null || true`);
 await x.h.session_start({}, x.ctx(wt)); const sw = await x.section(wt);
-ok(sw.includes(`folder="${M}"`) && sw.includes(slug(repo)) && !sw.includes(slug(wt)), "worktree uses the main repo's folders");
+ok(sw.includes(`Folder: ${M}`) && sw.includes(slug(repo)) && !sw.includes(slug(wt)), "worktree uses the main repo's folders");
 // autoMemoryDirectory: user setting, and project setting only when trusted
 const AM = S + "/automem"; fs.mkdirSync(AM, { recursive: true }); fs.writeFileSync(AM + "/MEMORY.md", "- [Auto](a.md) — from autoMemoryDirectory\n");
 fs.writeFileSync(FC + "/settings.json", JSON.stringify({ autoMemoryDirectory: AM }));
@@ -61,7 +62,27 @@ const ls = slug(long); fs.mkdirSync(`${FC}/projects/${ls.slice(0, 200)}-abc123/m
 fs.writeFileSync(`${FC}/projects/${ls.slice(0, 200)}-abc123/memory/MEMORY.md`, "- [Long](l.md) — long path memory\n");
 await x.h.session_start({}, x.ctx(long)); const sl = await x.section(long);
 ok(sl.includes("long path memory"), "long Claude folder found by prefix");
-const piFolder = sl.match(/Your memory folder: (\S+)\//)![1]; ok(path.basename(piFolder).length <= 213, "pi folder name capped", path.basename(piFolder).length + "");
+const piFolder = sl.match(/^Your folder: (.+)$/m)![1]; ok(path.basename(piFolder).length <= 213, "pi folder name capped", path.basename(piFolder).length + "");
 // no stray folders: session_start no longer creates pi's folder
 ok(!fs.existsSync(piFolder), "no empty pi folder created at start");
+// the prompt's save recipe, run through the sandboxed bash exactly as the section writes it
+const PF = s.match(/^Your folder: (.+)$/m)![1];
+const step1 = s.match(/^1\. bash: `(.+)`$/m)![1];
+let rr = await x.bash(repo, step1); ok(!rr.err && fs.existsSync(PF), "recipe step 1 creates and lists pi's folder", rr.text);
+const step3 = s.match(/^```\n(cat >> [^\n]+\n)- \[<name>\]\(<file name>\): <description>\n(EOF\nwc -l < [^\n]+)\n```$/m)!;
+const entry = `- [Odd \`name\`](feedback_odd.md): it's "quoted", costs $5 and has a \\ backslash`;
+rr = await x.bash(repo, step3[1] + entry + "\n" + step3[2]);
+ok(/^\s*1\s*$/.test(rr.text.trim()) && fs.readFileSync(PF + "/MEMORY.md", "utf8") === entry + "\n", "recipe step 3 appends the line verbatim and prints the count", rr.text);
+rr = await x.bash(repo, step3[1] + "- [Two](user_two.md): second\n" + step3[2]);
+ok(rr.text.trim() === "2", "a second append counts 2", rr.text);
+// session start repairs a missing final newline in pi's index (and leaves Claude's alone)
+fs.writeFileSync(PF + "/MEMORY.md", "- [A](a.md): no newline at end");
+const claudeBefore = fs.readFileSync(M + "/MEMORY.md", "utf8");
+await x.h.session_start({}, x.ctx(repo));
+ok(fs.readFileSync(PF + "/MEMORY.md", "utf8").endsWith("end\n") && fs.readFileSync(M + "/MEMORY.md", "utf8") === claudeBefore, "final newline added to pi's index only");
+// with Claude's index empty, the read-only block is left out
+fs.renameSync(M + "/MEMORY.md", M + "/MEMORY.bak");
+await x.h.session_start({}, x.ctx(repo)); const s0 = await x.section(repo);
+ok(!s0.includes("READ-ONLY") && s0.includes("no newline at end"), "no Claude block when its index is empty; pi's index shown");
+fs.renameSync(M + "/MEMORY.bak", M + "/MEMORY.md");
 done();

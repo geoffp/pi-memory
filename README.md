@@ -4,10 +4,26 @@ A [pi](https://pi.dev) extension that gives pi's model a per-project file memory
 
 ## What it does
 
-- **pi's memory.** Each project gets `~/.pi/agent/memory/<slug>/`: a `MEMORY.md` index (one line per memory) plus one Markdown file per memory, with `name`, `description` and `type` (user, feedback, project, reference) in its frontmatter. The model writes memories itself with pi's write and edit tools.
+- **pi's memory.** Each project gets `~/.pi/agent/memory/<slug>/`: a `MEMORY.md` index (one line per memory) plus one Markdown file per memory, with `name`, `description`, `type` (user, feedback, project, reference) and `modified` in its frontmatter. The model saves memories itself, with pi's write tool for the memory file and one bash command to append its line to the index.
 - **Claude Code's memory, read-only.** The index of `~/.claude/projects/<slug>/memory/MEMORY.md` (or Claude Code's `autoMemoryDirectory`) goes into the prompt beside pi's own. The model may read those files but can't change them (see "Read-only enforcement").
-- **The prompt section.** Every run's system prompt carries a `memory` section: how to save and recall memories, today's date, and both indexes (each cut at 200 lines or 25 KB, as Claude Code does). The section is built once per session and rebuilt after a compaction. Saving a memory therefore doesn't change the system prompt mid-session, which would make a local model (llama-server and the like) re-process the whole conversation.
+- **The prompt section.** Every run's system prompt carries a `memory` section: when to save and when not to, a step-by-step recipe for saving, how to use recalled memories, today's date, and both indexes (each cut at 200 lines or 25 KB, as Claude Code does). The section is built once per session and rebuilt after a compaction. Saving a memory therefore doesn't change the system prompt mid-session, which would make a local model (llama-server and the like) re-process the whole conversation.
 - **`/memory`** shows the project, both folders, how many memories each holds, and how bash is guarded.
+
+### The prompt
+
+The memory instructions are **tuned for small local models**, such as a mixture-of-experts model with a few billion active parameters, running quantized. They should work just as well with any larger model.
+
+- **Saving is a fixed recipe.**
+  1. List the folder, to catch duplicates and name clashes.
+  2. Write the memory file.
+  3. Append its line to `MEMORY.md` with one quoted-heredoc command and `wc -l`.
+  4. Tell the user.
+
+  A save counts only when the count prints, and `MEMORY.md` is never rewritten whole.
+- **When to save is a closed list** of things the user says ("remember…", "from now on…", a correction, a decision, their role, where outside information lives). Then "no trigger, no save", plus explicit cases not to save.
+- **Claude Code's folder** gets its own section, titled READ-ONLY.
+
+The text was written clean-room from Claude Code's public [memory documentation](https://code.claude.com/docs/en/memory) and this extension's own mechanics, not from Claude Code's built-in instructions. It was then revised for small models. At session start the extension adds a missing final newline to pi's own `MEMORY.md`, so the append in the recipe can't join two entries.
 
 ### Which project
 
@@ -60,7 +76,7 @@ test/run.sh
 
 The tests use pi's own package code (its real bash tool and tool-call checks) from the release the `pi` launcher runs, or `PI_PKG=/path/to/dist/index.js`. They run in a fresh temporary folder with a fake Claude folder (`CLAUDE_CONFIG_DIR`), so nothing under `~/.claude` or `~/.pi` is touched. They need node 22.6 or later and git.
 
-- **`sandbox`** (Linux, bubblewrap): 12 kinds of write are refused and the folder is unchanged. Reads, git, exit codes, quoting and timeouts (which kill the sandboxed process tree) all work. Also covered: worktrees, `autoMemoryDirectory` with and without trust, long paths, and escaping a closing tag in an index.
+- **`sandbox`** (Linux, bubblewrap): 12 kinds of write are refused and the folder is unchanged. Reads, git, exit codes, quoting and timeouts (which kill the sandboxed process tree) all work. Also covered: the prompt's own save recipe, run as written (special characters kept, the count printed), the final-newline repair, worktrees, `autoMemoryDirectory` with and without trust, long paths, and escaping a closing tag in an index.
 - **`fallback`** (no bubblewrap): the warning, the pattern check, and that bash still runs.
 - **`macos`**: the macOS branch, with a stand-in `sandbox-exec` that logs its profile. This checks the profile text and the command quoting, not Seatbelt itself.
 

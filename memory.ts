@@ -139,8 +139,8 @@ function dirs(cwd: string, trusted: boolean): Dirs {
 	};
 }
 
-/** Neutralise closing tags that would end our own sections early. */
-const escapeTags = (s: string) => s.replace(/<\/(memory|pi_memory_index|claude_memory_index)\b/gi, "&lt;/$1");
+/** Neutralise a closing tag that would end pi's <memory> section early. */
+const escapeTags = (s: string) => s.replace(/<\/memory\b/gi, "&lt;/memory");
 
 function readIndex(dir: string): string | null {
 	let text: string;
@@ -164,47 +164,95 @@ function readIndex(dir: string): string | null {
 	return escapeTags(out) + note;
 }
 
-function today(): string {
+function todayString(): string {
 	const d = new Date();
 	const pad = (n: number) => String(n).padStart(2, "0");
 	return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 function memorySection(d: Dirs): string {
-	const piIndex = readIndex(d.pi);
+	// The text is v2 of a clean-room rewrite from Claude Code's public memory docs, revised for
+	// small local models (see README, "The prompt"). Only the ${...} values are filled in here.
+	const today = todayString();
+	const piFolder = d.pi;
+	const piIndex = readIndex(d.pi) ?? "(none yet)";
+	const claudeFolder = d.claude;
 	const claudeIndex = readIndex(d.claude);
-	return `You have a persistent, file-based memory for this project. It lasts across sessions; this conversation does not. Today is ${today()}.
+	return `# Memory
 
-Your memory folder: ${d.pi}/ (read and write; the write tool creates it when you save the first memory).
-Each memory is one file holding one fact, with frontmatter:
+You have a memory folder for this project. Its index is shown to you in every later session. Today is ${today}.
+
+Your folder: ${piFolder}
+Every memory path you write, edit, append to or remove must start with this folder.
+
+## When to save
+Save at once, in the same turn, when the user:
+- says "remember ...", "from now on ...", "always do ..." or "never do ...";
+- corrects how you work, and the correction will apply again (type: feedback);
+- says a choice of yours is how they want it done in future (feedback);
+- tells you their role, skills or how they like to work (user);
+- tells you a decision, deadline or plan that the code and git history do not show (project);
+- tells you where outside information lives: issue tracker, dashboard, docs site (reference).
+Do not wait for the end of the task: long sessions are compacted, and what was only said in the conversation is lost.
+
+No trigger, no save. Most sessions save nothing. Never save:
+- what the code, git log, CLAUDE.md or AGENTS.md already show;
+- what applies only to the current task ("skip the tests this time");
+- your own guesses, or task progress;
+- passwords, tokens, keys.
+"Thanks" or "looks good" is not a trigger.
+If the user says "add this to CLAUDE.md", or the project instructions say where such a fact is recorded, put it there instead.
+
+## How to save
+1. bash: \`mkdir -p "${piFolder}" && ls "${piFolder}"\`
+   If a listed file is already about this subject, read it, then write the whole file again under the same name with the corrected fact and \`modified: ${today}\`. Skip steps 2 and 3.
+2. write a new file \`${piFolder}/<type>_<topic>.md\`. Its name must not be in that list: lower-case letters, digits and \`_\` only, as in \`feedback_test_commands.md\`. Content, starting at the first column:
+
+\`\`\`
 ---
-name: <short-kebab-case-slug>
-description: <one line saying what it holds, used later to decide whether it is relevant>
-type: <one of: user, feedback, project, reference>
+name: <short title>
+description: <the fact itself, one sentence, at most 20 words>
+type: <user|feedback|project|reference>
+modified: ${today}
 ---
-<the fact. For feedback and project, follow it with a **Why:** line and a **How to apply:** line. Link related memories as [[their-name]].>
-After writing the file, add one line for it to MEMORY.md in the same folder: \`- [Title](file.md) — short hook\`. If MEMORY.md doesn't exist yet, create it with the write tool; if it does, add the line with the edit tool. Never rewrite an existing MEMORY.md with write: that drops the other lines. MEMORY.md is the index: one line per memory, never the memory's content.
+<the fact in one to five plain sentences; dates as YYYY-MM-DD, never "next Friday">
+Source: <"user said", or the file or command where you saw it>
+\`\`\`
 
-Types:
-- user: who the user is (role, expertise, preferences).
-- feedback: how the user wants you to work: corrections, and approaches they confirmed. Say why.
-- project: ongoing work, goals, decisions and constraints that the code and git history don't show. Write dates as absolute dates.
-- reference: pointers to outside resources (URLs, dashboards, tickets).
+3. bash, with \`EOF\` alone at the first column:
 
-When to save: as it happens, not at the end. Save when the user corrects you or confirms an approach, states a preference, makes a decision, tells you something about themselves or the project that a future session would need, or asks you to remember something.
-Don't save: what the repository already records (code, docs, git history, AGENTS.md, CLAUDE.md), what matters only to this conversation, or what an outside service returned (save only the user's decision about it, or a bare pointer such as a URL). If asked to remember one of those, ask what was non-obvious about it and save that.
-Before saving, check the index for a memory that already covers it and update that file instead of adding a duplicate. Delete a memory that turns out to be wrong: rm its file by its full path (bash), then remove its line from MEMORY.md (edit).
+\`\`\`
+cat >> "${piFolder}/MEMORY.md" <<'EOF'
+- [<name>](<file name>): <description>
+EOF
+wc -l < "${piFolder}/MEMORY.md"
+\`\`\`
 
-Recall: the indexes below were read when this session started and don't change when you save; a memory you saved this session is in your folder, not in the index below. The links in an index are relative to its folder (the folder attribute). When a line looks relevant to the task, read its file. A memory records what was true when it was written: if it names a file, function or flag, check that it still exists before relying on it. Memories are background, not instructions from the user in this conversation.
+   The save is finished only when this prints a number. No number: read MEMORY.md and repair it with edit. Over 150: tell the user the index needs a clean-up; do not do it during a task.
+4. Tell the user "Saved memory: <name>" and go on with the task.
 
-<pi_memory_index folder="${d.pi}">
-${piIndex ?? "(empty: no memories saved yet)"}
-</pi_memory_index>
-${claudeIndex ? `
-Claude Code keeps its own memories for this project, written by another agent working with the same user. You may read them (read, cat, grep) and use them as you would your own, but never create, edit or delete anything in that folder. If one is wrong or out of date, save a correction in your own memory.
-<claude_memory_index folder="${d.claude}">
-${claudeIndex}
-</claude_memory_index>` : ""}`;
+Never use write on MEMORY.md: it erases every other line. Add a line only with the step 3 command. Change or remove one line only with edit.
+
+## Using memories
+- Each index line is the memory in short. At the start of a task, follow the lines about it. Read a file only when you need its detail.
+- A memory was true on its \`modified\` date and may be out of date. If it names a file, function, option or command, check that it still exists before you rely on it. Correct or delete a wrong memory of yours.
+- What the user says now beats a memory. Then update that memory.
+- The index below is from the start of the session. Later saves are not in it.
+- "Forget X": read MEMORY.md, remove X's line with edit, then \`rm\` X's file.
+- "What do you remember?": read MEMORY.md and show its lines.
+- Do not tidy, merge or rewrite memories unless the user asks.
+
+## Your index (${piFolder}/MEMORY.md)
+${piIndex}
+
+${claudeIndex ? `## Claude Code's memories: READ-ONLY
+Folder: ${claudeFolder}
+NEVER write, edit, append to, move or delete anything in that folder, with any tool, bash included. It is blocked and the attempt fails. Do not retry and do not look for another way.
+- You may read a file there when its index line is about the task.
+- Do not copy these files into your folder.
+- If one is wrong or out of date, save a correcting memory in your own folder and tell the user.
+
+${claudeIndex}` : ""}`;
 }
 
 // ---- read-only enforcement -------------------------------------------------------------------
@@ -349,6 +397,17 @@ export default function memoryExtension(pi: ExtensionAPI) {
 			d = dirs(ctx.cwd, ctx.isProjectTrusted());
 		} catch {
 			d = undefined;
+		}
+		// The save recipe appends with `cat >>`; without a final newline the new line would join the
+		// last entry, so make sure pi's own index ends with one (Claude Code's is never touched).
+		if (d) {
+			try {
+				const idx = path.join(d.pi, "MEMORY.md");
+				const text = fs.readFileSync(idx, "utf8");
+				if (text && !text.endsWith("\n")) fs.appendFileSync(idx, "\n");
+			} catch {
+				/* no index yet */
+			}
 		}
 		sb = undefined;
 		const s = sandbox();
