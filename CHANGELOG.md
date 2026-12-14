@@ -5,6 +5,20 @@ All notable changes to pi-memory are documented in this file. Versions follow
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pi shows entries newer than the
 last-seen version to users after an update, matched against `package.json`'s `version`.
 
+## [0.1.1] - 2026-12-14
+
+No runtime changes since 0.1.0 — development, CI, and documentation work.
+
+- **Type checking** (`tsc --noEmit`, strict, with `noUncheckedIndexedAccess`) and **Biome**
+  lint/format.
+- **CI** (GitHub Actions): the full check on Node 26 (from `.nvmrc`) and the Node 22.x
+  engines floor; actions pinned to commit SHAs, with Dependabot for updates.
+- **Tests** on `node:test`: 52 named tests, run in a fresh temporary folder (`npm test`).
+- **Engines**: floor is Node 22.19 (pi's own requirement); `.nvmrc` standardises development
+  on Node 26.
+- **Docs**: `SECURITY.md`, `CONTRIBUTING.md`, a Help section; the development plan moved to
+  `docs/PLAN.md`; package metadata (repository, bugs, homepage).
+
 ## [0.1.0] - 2026-12-13
 
 Initial release.
