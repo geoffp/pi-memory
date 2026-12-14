@@ -1,5 +1,7 @@
 # pi-memory
 
+[![CI](https://github.com/geoffp/pi-memory/actions/workflows/ci.yml/badge.svg)](https://github.com/geoffp/pi-memory/actions/workflows/ci.yml)
+
 A [pi](https://pi.dev) extension that gives pi's model a per-project file memory, compatible with the format Claude Code uses for its auto memory. If you also use Claude Code, its memories for the same project are shown to pi read-only.
 
 ## What it does
@@ -71,10 +73,13 @@ It needs [bubblewrap](https://github.com/containers/bubblewrap) on Linux (`bwrap
 ## Tests
 
 ```bash
-test/run.sh
+npm test            # the suites below (runs test/run.sh)
+npm run typecheck   # tsc --noEmit, checked against pi's real ExtensionAPI
+npm run lint        # Biome
+npm run check       # typecheck + lint + test
 ```
 
-The tests use pi's own package code (its real bash tool and tool-call checks) from the release the `pi` launcher runs, or `PI_PKG=/path/to/dist/index.js`. They run in a fresh temporary folder with a fake Claude folder (`CLAUDE_CONFIG_DIR`), so nothing under `~/.claude` or `~/.pi` is touched. They need node 22.6 or later and git.
+The tests use pi's own package code (its real bash tool and tool-call checks) from the release the `pi` launcher runs, or `PI_PKG=/path/to/dist/index.js`. They run in a fresh temporary folder with a fake Claude folder (`CLAUDE_CONFIG_DIR`), so nothing under `~/.claude` or `~/.pi` is touched. Development and tests standardise on Node 26 (`.nvmrc`); the engines floor stays 22.19 or later (pi's own requirement). They also need git.
 
 - **`sandbox`** (Linux, bubblewrap): 12 kinds of write are refused and the folder is unchanged. Reads, git, exit codes, quoting and timeouts (which kill the sandboxed process tree) all work. Also covered: the prompt's own save recipe, run as written (special characters kept, the count printed), the final-newline repair, worktrees, `autoMemoryDirectory` with and without trust, long paths, and escaping a closing tag in an index.
 - **`fallback`** (no bubblewrap): the warning, the pattern check, and that bash still runs.

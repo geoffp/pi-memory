@@ -1,6 +1,6 @@
 # Plan: Node/TypeScript best practices for pi-memory
 
-Date: 2026-12-14. Status: phases 1–5 landed 2026-12-14; phase 6 remains.
+Date: 2026-12-14. Status: all six phases landed 2026-12-14.
 Research behind it: `~/src/local-ai/research/2026-12-14-node-ts-best-practices.md` (sources,
 verified commands, caveats).
 
@@ -182,7 +182,7 @@ discovers and runs `.test.ts` via type stripping natively (verified). No test de
   suite passes 52/52 against the devDep copy); (2) the `push` trigger is filtered to `main` so
   PR branches do not run CI twice. First-run verification happens on push, not locally.
 
-## Phase 6 — Release hygiene
+## Phase 6 — Release hygiene (done 2026-12-14)
 
 - Add `CHANGELOG.md` at the root with the initial release
   (`## [0.1.0] - 2026-12-13` style headings). pi shows package changelog entries to users
@@ -198,6 +198,12 @@ discovers and runs `.test.ts` via type stripping natively (verified). No test de
   changelog feature surfaces.
 - **Verify:** `pi install /path/to/pi-memory` still loads; `/memory` works; a version bump +
   changelog entry shows under "Extension Updates" after an update.
+- Done 2026-12-14: `CHANGELOG.md` (`## [0.1.0] - 2026-12-13`), verified with pi's own parser
+  (`parseChangelog` returns 0.1.0; `getNewEntries` matches it against `package.json`'s version).
+  README: Tests section now lists `npm test`/`typecheck`/`lint`/`check`, Node 26 for development,
+  engines floor 22.19 (was "22.6"); CI badge added under the title. `pi -e … --list-models`
+  still loads. Note: Biome 2.x also formats `.yml`, so it added the missing trailing newline to
+  `ci.yml` (amended into the Phase 5 commit).
 
 ## Order and effort
 
