@@ -18,6 +18,7 @@ test("mac path: probe passed, no warning", () => {
 });
 
 test("/memory reports sandbox-exec", async () => {
+	assert.ok(x.cmds.memory, "/memory command registered");
 	await x.cmds.memory.handler("", x.ctx(repo));
 	assert.match(x.notes.at(-1) ?? "", /sandboxed \(sandbox-exec\)/);
 });
@@ -34,7 +35,7 @@ test("command survives wrapping", async () => {
 
 // profiles.log is written by the stand-in sandbox-exec during the test above
 const profile = () =>
-	fs.readFileSync(`${S}/profiles.log`, "utf8").split("\n----\n")[0];
+	fs.readFileSync(`${S}/profiles.log`, "utf8").split("\n----\n")[0] ?? "";
 
 test("profile shape", () => {
 	const prof = profile();

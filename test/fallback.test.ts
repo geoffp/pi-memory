@@ -48,6 +48,7 @@ test("bash still runs without a sandbox", async () => {
 });
 
 test("/memory reports the fallback", async () => {
+	assert.ok(x.cmds.memory, "/memory command registered");
 	await x.cmds.memory.handler("", x.ctx(repo));
 	assert.match(x.notes.at(-1) ?? "", /pattern check only/);
 });

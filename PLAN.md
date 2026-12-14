@@ -26,7 +26,7 @@ dependencies, or moving tests into the published package surface.
 | # | Decision | Status (2026-12-14) |
 |---|----------|---------------------|
 | 1 | Lint/format tool | **Biome** — decided (user). |
-| 2 | `noUncheckedIndexedAccess` | Open — recommendation: **defer** (28 errors measured: 1 in `index.ts`, 27 from loose test-harness types; revisit after the Phase 4 harness retyping). |
+| 2 | `noUncheckedIndexedAccess` | **Enabled** (2026-12-14). After the Phase 4 harness retyping the count fell 28 → 8; all 8 fixed (regex captures extracted and `assert.ok`-narrowed, `x.cmds.memory` guarded, `split(...)[0] ?? ""`, and an `index.ts` `hits[0]` guard that preserves the `length === 1` logic). `npm run check` green. |
 | 3 | Test runner | **`node:test`** (native, zero dependencies) — decided (user): standardize on **Node 26** for development. Migrate the custom ok/done harness; see Phase 4. |
 | 4 | CI node version | **26.x** (standardized); optional extra 22.x job to guard the engines floor. |
 

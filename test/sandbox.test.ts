@@ -24,14 +24,13 @@ await x.h.session_start({}, x.ctx(repo));
 // from it. The recipe tests run much later, against these captured commands.
 const s = await x.section(repo);
 const folderOf = (text: string): string => {
-	const m = text.match(/^Your folder: (.+)$/m);
-	assert.ok(m, "section has a 'Your folder:' line");
-	return m[1];
+	const folder = text.match(/^Your folder: (.+)$/m)?.[1];
+	assert.ok(folder, "section has a 'Your folder:' line");
+	return folder;
 };
 const PF = folderOf(s);
-const step1Match = s.match(/^1\. bash: `(.+)`$/m);
-assert.ok(step1Match, "section has the step 1 command");
-const step1 = step1Match[1];
+const step1 = s.match(/^1\. bash: `(.+)`$/m)?.[1];
+assert.ok(step1, "section has the step 1 command");
 const step3 = s.match(
 	/^```\n(cat >> [^\n]+\n)- \[<name>\]\(<file name>\): <description>\n(EOF\nwc -l < [^\n]+)\n```$/m,
 );
@@ -42,6 +41,7 @@ test("sandbox found: no warning", () => {
 });
 
 test("/memory reports bwrap", async () => {
+	assert.ok(x.cmds.memory, "/memory command registered");
 	await x.cmds.memory.handler("", x.ctx(repo));
 	assert.match(x.notes.at(-1) ?? "", /sandboxed \(bwrap\)/);
 });

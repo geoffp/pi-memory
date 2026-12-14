@@ -85,7 +85,9 @@ function claudeProjectDir(p: string): string {
 		const hits = fs
 			.readdirSync(CLAUDE_PROJECTS)
 			.filter((n) => n.startsWith(prefix) && n.length > SLUG_MAX);
-		if (hits.length === 1) return path.join(CLAUDE_PROJECTS, hits[0]);
+		const hit = hits[0];
+		if (hits.length === 1 && hit !== undefined)
+			return path.join(CLAUDE_PROJECTS, hit);
 	} catch {
 		/* no projects folder */
 	}
