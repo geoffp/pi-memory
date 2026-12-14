@@ -18,8 +18,8 @@ for (const c of [
   `python3 -c "open('${M}/zz3.md','w').write('x')"`,
   `v=projects; echo x > ${FC}/$v/zz4.md`,
   `mkdir -p ${M}/zz5`, `rm -f ${M}/MEMORY.md`, `find ${M} -name '*.md' -delete`, `sed -i s/Goal/Gone/ ${M}/MEMORY.md`,
-  `mv ${M}/goal.md /tmp/claude-1000/`, `ln -s /etc/passwd ${M}/zz6`, `touch ${FC}/projects/zz7`,
-]) { const r = await x.bash(repo, c); ok(r.err, "refused: " + c.slice(0, 70), r.text.slice(0, 160)); }
+  `mv ${M}/goal.md ${S}/`, `ln -s /etc/passwd ${M}/zz6`, `touch ${FC}/projects/zz7`,
+]) { const r = await x.bash(repo, c); ok(r.err && /Read-only file system/.test(r.text), "refused (read-only): " + c.slice(0, 60), r.text.slice(0, 200)); }
 ok(listing() === before, "fake Claude folder unchanged");
 let r = await x.bash(repo, `head -1 ${M}/MEMORY.md`); ok(r.text.includes("[Goal]"), "read a Claude memory", r.text);
 r = await x.bash(repo, `cp ${M}/MEMORY.md ${S}/copy.md && wc -l < ${S}/copy.md`); ok(!r.err && fs.existsSync(S + "/copy.md"), "copy a memory out", r.text);
@@ -48,7 +48,7 @@ ok(sw.includes(`folder="${M}"`) && sw.includes(slug(repo)) && !sw.includes(slug(
 const AM = S + "/automem"; fs.mkdirSync(AM, { recursive: true }); fs.writeFileSync(AM + "/MEMORY.md", "- [Auto](a.md) — from autoMemoryDirectory\n");
 fs.writeFileSync(FC + "/settings.json", JSON.stringify({ autoMemoryDirectory: AM }));
 await x.h.session_start({}, x.ctx(repo)); ok((await x.section(repo)).includes("from autoMemoryDirectory"), "user autoMemoryDirectory honoured");
-r = await x.bash(repo, `echo x >> ${AM}/MEMORY.md`); ok(r.err, "autoMemoryDirectory is read-only too", r.text.slice(0, 100));
+r = await x.bash(repo, `echo x >> ${AM}/MEMORY.md`); ok(r.err && /Read-only file system/.test(r.text), "autoMemoryDirectory is read-only too", r.text.slice(0, 200));
 fs.rmSync(FC + "/settings.json");
 const PAM = S + "/projmem"; fs.mkdirSync(PAM, { recursive: true }); fs.writeFileSync(PAM + "/MEMORY.md", "- [Proj](p.md) — from project setting\n");
 fs.mkdirSync(repo + "/.claude", { recursive: true }); fs.writeFileSync(repo + "/.claude/settings.json", JSON.stringify({ autoMemoryDirectory: PAM }));

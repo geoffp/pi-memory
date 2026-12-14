@@ -1,6 +1,6 @@
-# pi-claude-memory
+# pi-memory
 
-A [pi](https://pi.dev) extension that gives pi's model the per-project file memory Claude Code keeps, in the same format. Claude Code's own memories for the same project are shown to it read-only.
+A [pi](https://pi.dev) extension that gives pi's model a per-project file memory, compatible with the format Claude Code uses for its auto memory. If you also use Claude Code, its memories for the same project are shown to pi read-only.
 
 ## What it does
 
@@ -34,13 +34,23 @@ Following Claude Code's memory docs ([Storage location](https://code.claude.com/
   - **If no sandbox works**, pi warns once and falls back to a pattern check on the command. That check catches the usual ways of writing, but not all.
 - **How bash is replaced.** The extension registers pi's own bash tool definition (`createBashToolDefinition`) with a spawn hook that wraps each command. The tool's prompt text and display are pi's own.
 
+**This guards against an agent's mistakes; it is not a security boundary.** Only Claude Code's memory folders are read-only. Everything else stays writable, including this extension's own files and `~/.pi/agent/settings.json`, so a model that edits or removes the extension can lift the guard from the next start. Don't rely on it against an agent you don't trust, or against untrusted code that the agent runs.
+
 ## Install
 
+From git:
+
 ```bash
-pi install /path/to/pi-claude-memory
+pi install git:github.com/<owner>/pi-memory
 ```
 
-pi loads a local package from its path without copying it (pi's `docs/packages.md`), so edits here take effect on pi's next start or `/reload`. Remove any older copy of `memory.ts` from `~/.pi/agent/extensions/`, or it loads twice.
+Or from a local clone, which pi loads from its path without copying (pi's `docs/packages.md`), so edits take effect on pi's next start or `/reload`:
+
+```bash
+pi install /path/to/pi-memory
+```
+
+It needs [bubblewrap](https://github.com/containers/bubblewrap) on Linux (`bwrap`; packaged as `bubblewrap` in most distributions) for the bash sandbox; without it, pi warns and uses the pattern check. Remove any older copy of `memory.ts` from `~/.pi/agent/extensions/`, or it loads twice.
 
 ## Tests
 

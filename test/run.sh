@@ -12,7 +12,7 @@ pi_dir=${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}
 pkg=${PI_PKG:-$pi_dir/install/releases/$(cat "$pi_dir/install/current-version" 2>/dev/null)/node_modules/@earendil-works/pi-coding-agent/dist/index.js}
 [ -f "$pkg" ] || { echo "pi's package not found; set PI_PKG" >&2; exit 2; }
 
-T=$(mktemp -d "${TMPDIR:-/tmp}/pi-claude-memory-test.XXXXXX")
+T=$(mktemp -d "${TMPDIR:-/tmp}/pi-memory-test.XXXXXX")
 cp "$here"/harness.ts "$here"/*.test.ts "$T"/
 cd "$T"
 

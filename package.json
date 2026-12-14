@@ -1,7 +1,7 @@
 {
-  "name": "pi-claude-memory",
+  "name": "pi-memory",
   "version": "0.1.0",
-  "description": "Claude Code's per-project file memory for the pi coding agent, with Claude Code's own memories shown read-only",
+  "description": "Per-project file memory for the pi coding agent, compatible with Claude Code's auto-memory format; shows Claude Code's memories read-only",
   "license": "LGPL-3.0-or-later",
   "private": true,
   "type": "module",
