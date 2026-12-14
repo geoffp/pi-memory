@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    name: test (Node from .nvmrc)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Ensure bubblewrap and user namespaces
+        run: |
+          if ! command -v bwrap >/dev/null; then
+            sudo apt-get update && sudo apt-get install -y bubblewrap
+          fi
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          bwrap --dev-bind / / --die-with-parent -- /bin/true
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - name: npm test
+        run: npm test
+        env:
+          # pi is not installed on the runner; test against the locked devDependency copy.
+          PI_PKG: ${{ github.workspace }}/node_modules/@earendil-works/pi-coding-agent/dist/index.js
+
+  test-engines-floor:
+    name: test (Node 22.x, engines floor)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22.x"
+          cache: npm
+      - name: Ensure bubblewrap and user namespaces
+        run: |
+          if ! command -v bwrap >/dev/null; then
+            sudo apt-get update && sudo apt-get install -y bubblewrap
+          fi
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          bwrap --dev-bind / / --die-with-parent -- /bin/true
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - name: npm test
+        run: npm test
+        env:
+          PI_PKG: ${{ github.workspace }}/node_modules/@earendil-works/pi-coding-agent/dist/index.js

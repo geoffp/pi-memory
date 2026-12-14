@@ -1,6 +1,6 @@
 # Plan: Node/TypeScript best practices for pi-memory
 
-Date: 2026-12-14. Status: phases 1–4 landed 2026-12-14; phases 5–6 remain.
+Date: 2026-12-14. Status: phases 1–5 landed 2026-12-14; phase 6 remains.
 Research behind it: `~/src/local-ai/research/2026-12-14-node-ts-best-practices.md` (sources,
 verified commands, caveats).
 
@@ -137,7 +137,7 @@ discovers and runs `.test.ts` via type stripping natively (verified). No test de
   trailing context argument, so the harness passes `ctx(cwd)` through (dropping it breaks the
   cwd test — verified). Negative check done: a broken assertion fails by name, exit 1.
 
-## Phase 5 — CI (GitHub Actions)
+## Phase 5 — CI (GitHub Actions) (done 2026-12-14)
 
 - `.github/workflows/ci.yml`: on push + pull request, `ubuntu-latest`, node **26.x**
   (standardized for development):
@@ -173,6 +173,14 @@ discovers and runs `.test.ts` via type stripping natively (verified). No test de
 - No macOS job needed: the macos suite uses a stand-in `sandbox-exec` and runs on Linux.
 - **Verify:** first CI run green; if the probe step fails, the sandbox suite's failure is
   expected and the caveat above is the fix.
+- Done 2026-12-14: `.github/workflows/ci.yml` with two jobs — `test` (`node-version-file:
+  .nvmrc`, Node 26) and `test-engines-floor` (pinned `22.x`) — each running the bubblewrap /
+  userns step, then `npm ci`, typecheck, lint, `npm test`. Two deviations from the snippet
+  above, both necessary: (1) `npm test` sets `PI_PKG` to the locked devDependency
+  `node_modules/@earendil-works/pi-coding-agent/dist/index.js` — pi is not installed on the
+  runner, so without this the suites cannot find pi's package (verified: with `PI_PKG` set the
+  suite passes 52/52 against the devDep copy); (2) the `push` trigger is filtered to `main` so
+  PR branches do not run CI twice. First-run verification happens on push, not locally.
 
 ## Phase 6 — Release hygiene
 
