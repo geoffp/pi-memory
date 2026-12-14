@@ -1,6 +1,6 @@
 # Plan: Node/TypeScript best practices for pi-memory
 
-Date: 2026-12-14. Status: proposed, not started.
+Date: 2026-12-14. Status: phases 1–3 landed 2026-12-14; phases 4–6 remain.
 Research behind it: `~/src/local-ai/research/2026-12-14-node-ts-best-practices.md` (sources,
 verified commands, caveats).
 
@@ -30,7 +30,7 @@ dependencies, or moving tests into the published package surface.
 | 3 | Test runner | **`node:test`** (native, zero dependencies) — decided (user): standardize on **Node 26** for development. Migrate the custom ok/done harness; see Phase 4. |
 | 4 | CI node version | **26.x** (standardized); optional extra 22.x job to guard the engines floor. |
 
-## Phase 1 — Type-checking
+## Phase 1 — Type-checking (done 2026-12-14)
 
 - Add `tsconfig.json` (type-check only, nothing emitted):
   ```json
@@ -62,7 +62,7 @@ dependencies, or moving tests into the published package surface.
 - Script: `"typecheck": "tsc --noEmit"`.
 - **Verify:** `npm run typecheck` exits 0. (Already verified in a scratch copy: 0 errors.)
 
-## Phase 2 — package.json hygiene
+## Phase 2 — package.json hygiene (done 2026-12-14)
 
 - `"engines": { "node": ">=22.19.0" }` — pi's own floor; also means type stripping is on by
   default (since 22.18), so the `--experimental-strip-types` flag in `test/run.sh` is
@@ -85,7 +85,7 @@ dependencies, or moving tests into the published package surface.
   same file (Phase 5).
 - **Verify:** `npm test` still passes; `node -e` sanity that nothing else changed.
 
-## Phase 3 — Lint and format (Biome)
+## Phase 3 — Lint and format (Biome) (done 2026-12-14)
 
 - Add `@biomejs/biome` devDependency and `biome.json`:
   ```json
@@ -103,6 +103,14 @@ dependencies, or moving tests into the published package surface.
 - Triage the recommended-rule diagnostics; fix or disable per rule with a comment, don't
   blanket-disable.
 - **Verify:** `npm run lint` exits 0; `npm test` still passes after the reformat.
+- Done 2026-12-14, with deviations: config is `biome.jsonc` (the overrides need comments);
+  Markdown excluded via `files.includes` (the docs are curated prose, `docs/prompt/` is
+  archival — Biome 2.x formats `.md` by default, whitespace-only). Temporary `test/**`
+  overrides (`noExplicitAny`, `noBannedTypes`, `noNonNullAssertion`) to be removed with the
+  Phase 4 harness retyping. `useTemplate` and one false-positive message fixed in code;
+  `readJson` typed and the `section!` assertion removed. The reformat was larger than
+  estimated (~200 lines in `index.ts` at the 80-column default); lint fixes landed in the
+  same commit rather than a separate one.
 
 ## Phase 4 — Migrate tests to the native runner
 

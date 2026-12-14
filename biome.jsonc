@@ -1,0 +1,46 @@
+{
+  "files": {
+    "includes": ["**", "!**/*.md"]
+  },
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "tab"
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "double"
+    }
+  },
+  "json": {
+    "formatter": {
+      "indentStyle": "space"
+    }
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended"
+    }
+  },
+  "overrides": [
+    {
+      // Temporary relaxations for the test suite. The harness fakes pi's API with loose
+      // types until the node:test migration (PLAN.md, Phase 4) retypes it, and the tests
+      // use `!` to assert setup invariants the runner guarantees (env vars, fixture dirs).
+      // Remove this override when Phase 4 lands.
+      "includes": ["test/**"],
+      "linter": {
+        "rules": {
+          "complexity": { "noBannedTypes": "off" },
+          "style": { "noNonNullAssertion": "off" },
+          "suspicious": { "noExplicitAny": "off" }
+        }
+      }
+    }
+  ]
+}

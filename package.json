@@ -18,11 +18,18 @@
   },
   "scripts": {
     "test": "test/run.sh",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "check": "npm run typecheck && npm run lint && npm test"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
     "@earendil-works/pi-coding-agent": "^1.10.0",
     "@types/node": "^22.20.8",
     "typescript": "^7.0.2"
+  },
+  "engines": {
+    "node": ">=22.19.0"
   }
 }
