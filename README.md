@@ -92,6 +92,10 @@ The tests use pi's own package code (its real bash tool and tool-call checks) fr
 - **Another extension that also replaces bash** would conflict with this one.
 - **Long Claude folder names.** Matching Claude Code's name for a path over 200 characters relies on there being exactly one folder with that prefix.
 
+## Help
+
+Bugs, questions and ideas: [GitHub issues](https://github.com/geoffp/pi-memory/issues).
+
 ## Licence
 
 Copyright (C) 2026 Geoff Pursell.
