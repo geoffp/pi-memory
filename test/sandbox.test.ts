@@ -1,7 +1,7 @@
 // Linux: bash in bubblewrap, against a fake Claude folder (CLAUDE_CONFIG_DIR); run by test/run.sh
 
 import assert from "node:assert/strict";
-import { execSync } from "node:child_process";
+import { execFileSync, execSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { test } from "node:test";
@@ -152,15 +152,17 @@ test("quoting survives wrapping", async () => {
 
 test("timeout kills the sandboxed tree", async () => {
 	const tag = `zzsleep${Date.now()}`;
+	// naming Claude's folder puts the command in the sandbox
 	const r = await x.bash(
 		repo,
-		`bash -c 'exec -a $0 sleep 40' ${tag} & wait`,
+		`: ${M}; bash -c 'exec -a $0 sleep 40' ${tag} & wait`,
 		2,
 	);
 	await new Promise((res) => setTimeout(res, 700));
 	let left = "";
 	try {
-		left = execSync(`pgrep -f ${tag}`).toString();
+		// no shell between: one whose command line holds the tag would match itself
+		left = execFileSync("pgrep", ["-f", tag]).toString();
 	} catch {}
 	assert.ok(r.err, `${r.text.slice(0, 120)} left=${left}`);
 	assert.equal(left, "", `${r.text.slice(0, 120)} left=${left}`);
