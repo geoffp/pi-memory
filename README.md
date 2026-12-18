@@ -51,7 +51,7 @@ Following Claude Code's memory docs ([Storage location](https://code.claude.com/
   - **macOS:** `sandbox-exec` with the profile `(version 1) (allow default) (deny file-write* (subpath DIR) ...)`. Each folder is listed both as written and with symlinks resolved, and paths are quoted with `JSON.stringify`, as Anthropic's [sandbox-runtime](https://github.com/anthropic-experimental/sandbox-runtime) does.
   - **At session start** the extension checks that the sandbox starts (on Linux, also that the folder really is read-only inside it).
   - **If no sandbox works**, pi warns once and falls back to a pattern check on the command. That check catches the usual ways of writing, but not all.
-- **How bash is replaced.** The extension registers pi's own bash tool definition (`createBashToolDefinition`) with a spawn hook that wraps each command. The tool's prompt text and display are pi's own.
+- **How bash is sandboxed.** The extension doesn't replace the bash tool. Its `tool_call` handler rewrites the command (pi passes the changed input on to the tool), so it works with pi's own bash or with one another extension registers, such as [pi-bg-tasks](https://www.npmjs.com/package/pi-bg-tasks).
 
 **This guards against an agent's mistakes; it is not a security boundary.** Only Claude Code's memory folders are read-only. Everything else stays writable, including this extension's own files and `~/.pi/agent/settings.json`, so a model that edits or removes the extension can lift the guard from the next start. Don't rely on it against an agent you don't trust, or against untrusted code that the agent runs.
 
@@ -90,7 +90,7 @@ The tests use pi's own package code (its real bash tool and tool-call checks) fr
 
 - **Not run on a real Mac yet.** Seatbelt itself is untested. Check there that a denied write shows "Operation not permitted", and whether `sandbox-exec` starts when pi itself runs inside another sandbox. If it can't start, the fallback applies, and pi says so.
 - **pi's `shellPath` setting and command prefix are not passed** to the sandboxed bash, which always runs `/bin/bash`.
-- **Another extension that also replaces bash** would conflict with this one.
+- **Another extension's bash tool** must run the command it is given, after `tool_call` handlers change it, for the sandbox to apply. pi's own and pi-bg-tasks' do; a tool that ignores the changed input would run commands unsandboxed.
 - **Long Claude folder names.** Matching Claude Code's name for a path over 200 characters relies on there being exactly one folder with that prefix.
 
 ## Help

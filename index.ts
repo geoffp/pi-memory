@@ -39,7 +39,6 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-	createBashToolDefinition,
 	type ExtensionAPI,
 	isToolCallEventType,
 } from "@earendil-works/pi-coding-agent";
@@ -518,18 +517,6 @@ export default function memoryExtension(pi: ExtensionAPI) {
 
 	const sandbox = () => (sb ??= makeSandbox(protectedDirs(d)));
 
-	// bash, run inside the sandbox when one works and the command may touch Claude's folders (pi's
-	// own bash tool otherwise unchanged)
-	const bash = createBashToolDefinition(process.cwd(), {
-		spawnHook: (ctx) => {
-			const s = sandbox().sandbox;
-			return s && mayTouchClaude(ctx.command, ctx.cwd, protectedDirs(d))
-				? { ...ctx, command: s.wrap(ctx.command) }
-				: ctx;
-		},
-	});
-	pi.registerTool(bash);
-
 	pi.on("session_start", async (_event, ctx) => {
 		stale = true; // a new, resumed or forked session: read the folders afresh
 		try {
@@ -588,12 +575,17 @@ export default function memoryExtension(pi: ExtensionAPI) {
 			if (isProtected(resolvePath(event.input.path, ctx.cwd), prot))
 				return { block: true, reason: BLOCK_REASON };
 		}
-		if (
-			isToolCallEventType("bash", event) &&
-			!sandbox().sandbox &&
-			bashLooksLikeWrite(event.input.command)
-		) {
-			return { block: true, reason: BLOCK_REASON };
+		if (isToolCallEventType("bash", event)) {
+			// bash isn't replaced: the command is rewritten here (pi passes the changed input to
+			// whichever bash tool is registered, its own or another extension's such as pi-bg-tasks)
+			// to run inside the sandbox when one works and it may touch Claude's folders
+			const s = sandbox().sandbox;
+			if (s) {
+				if (mayTouchClaude(event.input.command, ctx.cwd, prot))
+					event.input.command = s.wrap(event.input.command);
+			} else if (bashLooksLikeWrite(event.input.command)) {
+				return { block: true, reason: BLOCK_REASON };
+			}
 		}
 	});
 

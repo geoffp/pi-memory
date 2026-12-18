@@ -113,17 +113,20 @@ export async function load(file: string): Promise<LoadedExtension> {
 		model: undefined,
 		thinkingLevel: undefined,
 	});
+	// as pi runs bash: the tool_call handlers first (they may block the call or rewrite its input),
+	// then pi's own bash tool, or one an extension registered, with the input as left
+	const pkg = process.env.PI_PKG;
+	if (!pkg) throw new Error("PI_PKG is set by test/run.sh");
+	const piBash: FakeTool = (await import(pkg)).createBashToolDefinition(
+		process.cwd(),
+	);
 	const bash = async (cwd: string, command: string, timeout?: number) => {
-		const tool = tools.bash;
-		if (!tool) throw new Error("bash tool not registered");
+		const tool = tools.bash ?? piBash;
+		const input: { command: string; timeout?: number } = { command, timeout };
+		const blocked = await h.tool_call({ toolName: "bash", input }, ctx(cwd));
+		if (blocked?.block) return { text: blocked.reason ?? "blocked", err: true };
 		try {
-			const r = await tool.execute(
-				"id",
-				{ command, timeout },
-				undefined,
-				undefined,
-				ctx(cwd),
-			);
+			const r = await tool.execute("id", input, undefined, undefined, ctx(cwd));
 			const text = r.content.map((c) => c.text ?? "").join("");
 			return { text, err: /Command exited with code [1-9]/.test(text) };
 		} catch (e) {

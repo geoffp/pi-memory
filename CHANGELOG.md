@@ -5,6 +5,20 @@ All notable changes to pi-memory are documented in this file. Versions follow
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pi shows entries newer than the
 last-seen version to users after an update, matched against `package.json`'s `version`.
 
+## [0.1.2] - 2026-12-17
+
+### Fixed
+
+- **Works alongside other extensions that replace bash**, such as pi-bg-tasks. pi-memory no
+  longer registers its own bash tool, which made pi refuse to load the other extension
+  (`Tool "bash" conflicts with …`). Its `tool_call` handler now wraps the command in the
+  sandbox instead, so the sandbox applies to whichever bash tool runs it.
+
+### Changed
+
+- **Tests** run bash as pi does (the `tool_call` handlers, then pi's own bash tool), with 2 new
+  tests (58 total).
+
 ## [0.1.1] - 2026-12-14
 
 ### Fixed

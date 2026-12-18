@@ -178,6 +178,19 @@ test("write/edit guard", async () => {
 	assert.ok(!(await blk("write", `${S}/ok.md`)), "path outside is allowed");
 });
 
+test("bash isn't replaced (other extensions, such as pi-bg-tasks, may own it)", () => {
+	assert.deepEqual(Object.keys(x.tools), []);
+});
+
+test("tool_call wraps only commands that may touch Claude's folders", async () => {
+	const touch = { command: `ls ${M}` };
+	const plain = { command: "echo hi" };
+	await x.h.tool_call({ toolName: "bash", input: touch }, x.ctx(repo));
+	await x.h.tool_call({ toolName: "bash", input: plain }, x.ctx(repo));
+	assert.match(touch.command, /^exec '\S*bwrap' /, touch.command);
+	assert.equal(plain.command, "echo hi");
+});
+
 test("no pattern check while sandboxed (sandbox does it)", async () => {
 	const r = await x.h.tool_call(
 		{ toolName: "bash", input: { command: `rm ${M}/x` } },
